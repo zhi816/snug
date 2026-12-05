@@ -66,13 +66,13 @@ public struct TouchPipeline: Sendable {
         var step = TouchStep()
         // 计时器晚到时先补上到点的输入，结果和准点一样
         if let due = normalizers[source].deadline, due <= event.time {
-            feed(normalizers[source].tick(at: event.time), from: source, into: &step, regions: regions)
+            feed(normalizers[source].tick(at: event.time), into: &step, regions: regions)
         }
         let normalized = normalizers[source].normalize(event)
-        feed(normalized.before, from: source, into: &step, regions: regions)
+        feed(normalized.before, into: &step, regions: regions)
         guard let current = normalized.current else { return step }
         if current.location != event.location { step.correctedLocation = current.location }
-        let response = translate(current, from: source, regions: regions)
+        let response = translate(current, regions: regions)
         if current.kind == .press, !response.passOriginal { step.actions.append(.holdOriginal) }
         step.actions += response.commands.map { .perform($0, in: pressed) }
         if current.kind == .release { step.actions.append(.dropHeld) }
@@ -85,23 +85,20 @@ public struct TouchPipeline: Sendable {
         var step = TouchStep()
         for i in normalizers.indices {
             guard let due = normalizers[i].deadline, due <= time else { continue }
-            feed(normalizers[i].tick(at: time), from: i, into: &step, regions: regions)
+            feed(normalizers[i].tick(at: time), into: &step, regions: regions)
         }
         return step
     }
 
-    private mutating func translate(_ input: TouchInput, from source: Int, regions: [TouchRegion]) -> TouchResponse {
-        if input.kind == .press {
-            pressed = regions.first { $0.frame.contains(input.location) }
-            translator.smoothsScroll = type(of: normalizers[source]).smoothsScroll
-        }
+    private mutating func translate(_ input: TouchInput, regions: [TouchRegion]) -> TouchResponse {
+        if input.kind == .press { pressed = regions.first { $0.frame.contains(input.location) } }
         return translator.handle(input, in: pressed)
     }
 
     /// 补出来的输入：没有原事件，补发按下、补发当前事件都无从做起（整理交出的输入不合语法才会走到，见 TouchGrammar）
-    private mutating func feed(_ inputs: [TouchInput], from source: Int, into step: inout TouchStep, regions: [TouchRegion]) {
+    private mutating func feed(_ inputs: [TouchInput], into step: inout TouchStep, regions: [TouchRegion]) {
         for input in inputs {
-            for command in translate(input, from: source, regions: regions).commands {
+            for command in translate(input, regions: regions).commands {
                 guard command != .replayPress, command != .replayCurrent else {
                     Log.error("手势整理补出来的输入（\(input.kind)）要补发原事件（\(command)），可它没有原事件：跳过。整理交出的输入不合语法")
                     continue

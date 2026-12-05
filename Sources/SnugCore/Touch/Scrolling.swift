@@ -28,16 +28,13 @@ public struct ScrollStep: Equatable, Sendable {
 
 /// 把小数位移累计成整数像素
 struct ScrollWheel: Sendable {
-    private static let tolerance = 1e-9
     private var remainderX = 0.0
     private var remainderY = 0.0
 
     mutating func step(dx: Double, dy: Double, phase: ScrollPhase, momentum: MomentumPhase, at location: CGPoint) -> ScrollStep {
         remainderX += dx
         remainderY += dy
-        // 差一点点到整数的算到：平滑滚动把位移拆成小数分几帧送，浮点累加会差 1e-15 这种量级，截掉就少一像素
-        let wholeX = (remainderX + Self.tolerance.signed(remainderX)).rounded(.towardZero)
-        let wholeY = (remainderY + Self.tolerance.signed(remainderY)).rounded(.towardZero)
+        let wholeX = remainderX.rounded(.towardZero), wholeY = remainderY.rounded(.towardZero)
         remainderX -= wholeX
         remainderY -= wholeY
         return ScrollStep(pixelsX: Int32(wholeX), pixelsY: Int32(wholeY), deltaX: dx, deltaY: dy,
@@ -76,9 +73,4 @@ public struct Momentum: Sendable {
         defer { started = true }
         return (vx / Self.frameRate, vy / Self.frameRate, started ? .continue : .begin)
     }
-}
-
-private extension Double {
-    /// 带上 value 的正负号
-    func signed(_ value: Double) -> Double { value < 0 ? -self : self }
 }

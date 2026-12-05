@@ -5,7 +5,7 @@ import SnugCore
 
 /// Chrome 远程桌面：连着几个控制端从被控端的会话日志认（这里写成日志原文，经它自己的解析和配对）。
 /// 推流屏、控制端名字都报不了。手势按 12-05 iPhone 实测写（Snug 没扣时）：点按是按下、约 200ms 后抬起，拖是按下、拖动、抬起，
-/// 长按的右键是手机端自己发的、不写。按下、抬起原样放行（扣住按下被控端就不发抬起，见 ChromeRemoteDesktopTouch），滑出防抖的拖动换成滚动
+/// 长按的右键是手机端自己发的、不写。整理一个都不接、原样放行（扣住按下被控端就不发抬起，见 ChromeRemoteDesktopTouch），所以经 Snug 一个都不翻译
 struct ChromeRemoteDesktopDriver: RemoteDriver {
     let identity = ChromeRemoteDesktopRemote.identity
     let namesControllers = false
@@ -58,12 +58,6 @@ struct ChromeRemoteDesktopDriver: RemoteDriver {
         }
     }
 
-    /// 点按原样放行：点击是被控端自己的事件直接到 App，不经翻译器补发，这里数不到。
-    /// 按住再拖：按下已经放行，拖出防抖和单指滑一样换成滚动，做不成选择（手机端按住再拖实际发什么未录制，未验证）
-    func outcome(_ gesture: FingerGesture) -> GestureOutcome {
-        switch gesture {
-        case .tap, .holdRelease: GestureOutcome()
-        case .holdDrag, .slide: GestureOutcome(scrolls: 1)
-        }
-    }
+    /// 原样放行：点击、拖动是被控端自己的事件直接到 App，不经翻译器，这里数不到
+    func outcome(_ gesture: FingerGesture) -> GestureOutcome { GestureOutcome() }
 }

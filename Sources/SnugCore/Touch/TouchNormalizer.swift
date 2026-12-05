@@ -51,8 +51,6 @@ public protocol TouchNormalizer: Sendable {
     init()
     /// 要看哪几种原始事件：监听的事件掩码取各家的并集
     static var consumes: Set<PointerEvent.Kind> { get }
-    /// 滚动按帧平滑送出（见 TouchTranslator.smoothing）：拖动来得不匀、一卡一卡的远控才开，代价是多约 2 帧延迟
-    static var smoothsScroll: Bool { get }
     mutating func normalize(_ event: PointerEvent) -> Normalized
     /// 下一次要喂超时拍的时刻（比如「停多久算松手」）；nil = 不用
     var deadline: TimeInterval? { get }
@@ -61,7 +59,6 @@ public protocol TouchNormalizer: Sendable {
 }
 
 extension TouchNormalizer {
-    public static var smoothsScroll: Bool { false }
     public var deadline: TimeInterval? { nil }
     public mutating func tick(at time: TimeInterval) -> [TouchInput] { [] }
 }

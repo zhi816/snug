@@ -4,7 +4,8 @@ import RemoteChromeRemoteDesktop
 import SnugCore
 
 /// Chrome 远程桌面：连着几个控制端从被控端的会话日志认（这里写成日志原文，经它自己的解析和配对）。
-/// 推流屏、控制端名字都报不了。手势按手指的按下、拖动、抬起写（DirectTouch 直通）：手机端触摸模式实际发什么尚未录制，未验证
+/// 推流屏、控制端名字都报不了。手势按 12-05 iPhone 实测写（Snug 没扣时）：点按是按下、约 200ms 后抬起，拖是按下、拖动、抬起，
+/// 长按的右键是手机端自己发的、不写。整理一个都不接、原样放行（扣住按下被控端就不发抬起，见 ChromeRemoteDesktopTouch），所以经 Snug 一个都不翻译
 struct ChromeRemoteDesktopDriver: RemoteDriver {
     let identity = ChromeRemoteDesktopRemote.identity
     let namesControllers = false
@@ -50,10 +51,13 @@ struct ChromeRemoteDesktopDriver: RemoteDriver {
         let down = PointerEvent(.leftDown, at: p, time: 10)
         let drags = { (start: Double) in (1...6).map { PointerEvent(.leftDrag, at: CGPoint(x: 200, y: 400 + Double($0) * 15), time: start + Double($0) * 0.016) } }
         return switch gesture {
-        case .tap: [down, PointerEvent(.leftUp, at: p, time: 10.08)]
-        case .holdRelease: [down, PointerEvent(.leftUp, at: p, time: 10.7)]
+        case .tap: [down, PointerEvent(.leftUp, at: p, time: 10.2)]
+        case .holdRelease: []
         case .holdDrag: [down] + drags(10.6) + [PointerEvent(.leftUp, at: CGPoint(x: 200, y: 490), time: 10.8)]
         case .slide: [down] + drags(10) + [PointerEvent(.leftUp, at: CGPoint(x: 200, y: 490), time: 10.1)]
         }
     }
+
+    /// 原样放行：点击、拖动是被控端自己的事件直接到 App，不经翻译器，这里数不到
+    func outcome(_ gesture: FingerGesture) -> GestureOutcome { GestureOutcome() }
 }

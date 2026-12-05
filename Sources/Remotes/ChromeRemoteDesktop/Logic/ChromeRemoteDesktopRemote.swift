@@ -19,7 +19,7 @@ package enum ChromeRemoteDesktopRemote {
     package static let identity = RemoteIdentity(logName: "ChromeRemoteDesktop", displayName: "Chrome 远程桌面",
                                                 bundleIDs: [bundleID, uninstallerBundleID],
                                                 injector: InjectedEventSource(executableName: injectorProcess),
-                                                screenDiscovery: .anytime)
+                                                normalizer: ChromeRemoteDesktopTouch.self, screenDiscovery: .anytime)
 
     /// clients：此刻连着的控制端个数；不知道为 nil（日志监听没在跑、还在回看），不算在场
     package static func observation(clients: Int?) -> RemoteObservation {

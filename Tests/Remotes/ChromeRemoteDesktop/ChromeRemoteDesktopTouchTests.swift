@@ -3,7 +3,7 @@ import RemoteChromeRemoteDesktop
 import SnugCore
 import Testing
 
-@Suite("Chrome 远程桌面的手势：按下、抬起原样放行，滑出防抖的拖动换成滚动")
+@Suite("Chrome 远程桌面的手势：按下、抬起原样放行，滑出防抖的拖动换成按帧平滑的滚动")
 struct ChromeRemoteDesktopTouchTests {
     static let phone = TouchRegion(frame: CGRect(x: 0, y: 0, width: 540, height: 950), scale: 1)
 
@@ -31,18 +31,23 @@ struct ChromeRemoteDesktopTouchTests {
         #expect(take(.leftDown, 300, 11) == .pass)
         #expect(take(.leftDrag, 304, 11.02) == .pass)
 
+        // 被控端的拖动来得不匀（12-05 实测间隔 8～120ms），滚动按帧平滑送出（见 ChromeRemoteDesktopTouch.smoothsScroll）
         let out = take(.leftDrag, 330, 11.04)
         #expect(!out.passOriginal)
-        #expect(Self.scrolls(out).map(\.phase) == [.began, .changed])
-        #expect(Self.scrolls(out).last?.pixelsY == 30)
+        #expect(Self.scrolls(out).map(\.phase) == [.began])
+        #expect(pipeline.isCoasting)
+        var sent = 0.0
+        while let frame = pipeline.momentumFrame() { sent += frame.deltaY }
+        #expect(abs(sent - 30) < 1e-9)
 
         let more = take(.leftDrag, 360, 11.06)
         #expect(!more.passOriginal)
-        #expect(Self.scrolls(more).map(\.phase) == [.changed])
+        #expect(Self.scrolls(more).isEmpty)
 
         let up = take(.leftUp, 360, 11.3)
         #expect(up.passOriginal)
-        #expect(Self.scrolls(up).map(\.phase) == [.ended])
+        #expect(Self.scrolls(up).map(\.phase) == [.changed, .ended])
+        #expect(Self.scrolls(up).first?.deltaY == 30)
         #expect(!up.actions.contains(.holdOriginal))
 
         // 滑完再点：照常放行

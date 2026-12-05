@@ -110,6 +110,9 @@ public struct TouchTranslator: Sendable {
     static let minFlingSpan: TimeInterval = 0.04
     /// 基准宽度下甩出去的速度上限（点/秒）：约滚一千多点就停
     static let maxFlingSpeed = 4000.0
+    /// 平滑滚动时每帧送出攒着的位移的几成：拖动来得不匀的远控（Chrome 远程桌面）用。
+    /// 按 12-05 实测的拖动节奏模拟：帧间变化从平均位移的 1.03 倍降到 0.34 倍，空帧 35/81 降到 6/81，多约 2 帧（31ms）延迟
+    static let smoothing = 0.35
 
     private enum Phase: Equatable {
         case idle
@@ -133,11 +136,15 @@ public struct TouchTranslator: Sendable {
     private var pressOnClose = false
     /// 远控已认出这一按是长按
     private var held = false
+    /// 这一按的滚动按帧平滑送出（拖动来得不匀的远控）：按下时由管线按来源设，之后跟着这一按走
+    var smoothsScroll = false
+    /// 平滑滚动攒着、还没送出的位移
+    private var pending = (x: 0.0, y: 0.0)
 
     public init() {}
 
-    /// 惯性还在走：调用方按 Momentum.frameRate 定时调 momentumFrame()
-    public var isCoasting: Bool { momentum != nil }
+    /// 惯性还在走，或平滑滚动还有没送完的：调用方按 Momentum.frameRate 定时调 momentumFrame()
+    public var isCoasting: Bool { momentum != nil || pending != (0, 0) }
 
     /// region：手势翻译管的范围（关掉时为 nil）。只看按下那一下落没落在里面
     public mutating func handle(_ input: TouchInput, in region: TouchRegion?) -> TouchResponse {
@@ -149,8 +156,15 @@ public struct TouchTranslator: Sendable {
         }
     }
 
-    /// 惯性的下一帧；惯性结束的那一帧之后返回 nil
+    /// 惯性（或平滑滚动）的下一帧；惯性结束的那一帧之后、平滑滚动送完之后返回 nil
     public mutating func momentumFrame() -> ScrollStep? {
+        if pending != (0, 0) {
+            // 剩下不到半点就一次送完，不然永远送不完
+            let whole = hypot(pending.x, pending.y) < 0.5
+            let dx = whole ? pending.x : pending.x * Self.smoothing, dy = whole ? pending.y : pending.y * Self.smoothing
+            pending = whole ? (0, 0) : (pending.x - dx, pending.y - dy)
+            return wheel.step(dx: dx, dy: dy, phase: .changed, momentum: .none, at: origin)
+        }
         guard var m = momentum else { return nil }
         guard let frame = m.next() else {
             momentum = nil
@@ -171,6 +185,7 @@ public struct TouchTranslator: Sendable {
         pressStoppedCoast = !stop.isEmpty
         pressOnClose = region.closeButton?.frame.contains(input.location) ?? false
         held = false
+        pending = (0, 0)
         phase = .pending(since: input.time)
         origin = input.location
         last = input.location
@@ -192,9 +207,9 @@ public struct TouchTranslator: Sendable {
             }
             phase = .scrolling
             let began = wheel.step(dx: 0, dy: 0, phase: .began, momentum: .none, at: origin)
-            return .swallow([.scroll(began), .scroll(scrollStep(to: input))])
+            return .swallow([.scroll(began)] + scroll(to: input))
         case .scrolling:
-            return .swallow([.scroll(scrollStep(to: input))])
+            return .swallow(scroll(to: input))
         }
     }
 
@@ -213,9 +228,12 @@ public struct TouchTranslator: Sendable {
             return pressOnClose ? .swallow([.closeWindow(at: origin)]) : .swallow([.replayPress, .replayCurrent])
         case .scrolling:
             phase = .idle
+            // 平滑滚动没送完的一次送完：ended 之后不能再有 changed
+            let rest = pending == (0, 0) ? [] : [TouchCommand.scroll(wheel.step(dx: pending.x, dy: pending.y, phase: .changed, momentum: .none, at: origin))]
+            pending = (0, 0)
             let ended = wheel.step(dx: 0, dy: 0, phase: .ended, momentum: .none, at: origin)
             momentum = Momentum(velocity: flingVelocity(at: input.time), scale: scale)
-            return .swallow([.scroll(ended)])
+            return .swallow(rest + [.scroll(ended)])
         }
     }
 
@@ -232,13 +250,17 @@ public struct TouchTranslator: Sendable {
         }
     }
 
-    /// 手指往下拖，内容跟着往下走（和 iPhone 一样）
-    private mutating func scrollStep(to input: TouchInput) -> ScrollStep {
+    /// 手指往下拖，内容跟着往下走（和 iPhone 一样）。平滑滚动时只攒着，按帧送（见 momentumFrame）
+    private mutating func scroll(to input: TouchInput) -> [TouchCommand] {
         let dx = Double(input.location.x - last.x), dy = Double(input.location.y - last.y)
         last = input.location
         samples.append((input.time, input.location))
         if samples.count > 30 { samples.removeFirst(samples.count - 30) }
-        return wheel.step(dx: dx, dy: dy, phase: .changed, momentum: .none, at: origin)
+        guard !smoothsScroll else {
+            pending = (pending.x + dx, pending.y + dy)
+            return []
+        }
+        return [.scroll(wheel.step(dx: dx, dy: dy, phase: .changed, momentum: .none, at: origin))]
     }
 
     private mutating func stopMomentum() -> [TouchCommand] {

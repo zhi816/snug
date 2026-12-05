@@ -325,4 +325,47 @@ struct TouchTranslatorTests {
         #expect(scrolls(t.handle(input(.recognized(.slide), 200, 500, 0.2), in: phone)).map(\.phase) == [.began])
         #expect(!t.isCoasting)
     }
+
+    @Test("平滑滚动（远控的拖动来得不匀时）：拖动的位移先攒着，按帧每次送出剩下的一部分，不到半点一次送完；送出的总量和手指走的一样")
+    func smoothedScrollDrainsPerFrame() {
+        var t = TouchTranslator()
+        t.smoothsScroll = true
+        _ = t.handle(input(.press, 100, 300, 0), in: phone)
+        let start = t.handle(input(.drag, 100, 330, 0.02), in: phone)
+        #expect(!start.passOriginal)
+        #expect(scrolls(start).map(\.phase) == [.began])
+        #expect(t.isCoasting)
+        var frames: [ScrollStep] = []
+        while let frame = t.momentumFrame() { frames.append(frame) }
+        #expect(!t.isCoasting)
+        #expect(frames.allSatisfy { $0.phase == .changed && $0.momentum == .none })
+        #expect(frames.first?.deltaY == 30 * TouchTranslator.smoothing)
+        #expect(abs(frames.map(\.deltaY).reduce(0, +) - 30) < 1e-9)
+        #expect(frames.map(\.pixelsY).reduce(0, +) == 30)
+        // 中途停了一会儿再拖：接着攒、接着送
+        #expect(scrolls(t.handle(input(.drag, 100, 340, 0.5), in: phone)).isEmpty)
+        #expect(t.isCoasting)
+    }
+
+    @Test("平滑滚动松手：没送完的一次送完，再 ended；甩得快照样带惯性")
+    func smoothedScrollFlushesOnRelease() {
+        var t = TouchTranslator()
+        t.smoothsScroll = true
+        _ = t.handle(input(.press, 100, 300, 0), in: phone)
+        for (i, y) in [340.0, 400, 460].enumerated() { _ = t.handle(input(.drag, 100, y, 0.016 * Double(i + 1)), in: phone) }
+        let sent = t.momentumFrame()?.deltaY ?? 0
+        let up = scrolls(t.handle(input(.release, 100, 460, 0.05), in: phone))
+        #expect(up.map(\.phase) == [.changed, .ended])
+        #expect(abs(sent + up[0].deltaY - 160) < 1e-9)
+        #expect(t.isCoasting)
+        #expect(t.momentumFrame()?.momentum == .begin)
+    }
+
+    @Test("不平滑（默认）：每次拖动当场滚，不攒")
+    func unsmoothedScrollIsImmediate() {
+        var t = TouchTranslator()
+        _ = t.handle(input(.press, 100, 300, 0), in: phone)
+        #expect(scrolls(t.handle(input(.drag, 100, 330, 0.02), in: phone)).map(\.phase) == [.began, .changed])
+        #expect(!t.isCoasting)
+    }
 }

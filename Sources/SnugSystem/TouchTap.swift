@@ -229,7 +229,7 @@ private final class TapSession: @unchecked Sendable {
         }
     }
 
-    /// 惯性：在监听线程的 run loop 上按 60fps 走，走完自己停
+    /// 惯性（和平滑滚动攒着的位移）：在监听线程的 run loop 上按 60fps 走，走完自己停
     private func startCoasting() {
         guard coastTimer == nil else { return }
         let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent(), 1 / Momentum.frameRate, 0, 0) { [self] _ in

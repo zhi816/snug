@@ -61,4 +61,4 @@ extension RemoteDriver {
 }
 
 /// Sources/Remotes 下的每家远控都要有驱动（snug dev check 核对）
-let drivers: [any RemoteDriver] = [UUDriver(), CrossDeskDriver(), AskLinkDriver(), RustDeskDriver()]
+let drivers: [any RemoteDriver] = [UUDriver(), CrossDeskDriver(), AskLinkDriver(), RustDeskDriver(), ChromeRemoteDesktopDriver()]

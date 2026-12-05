@@ -2,6 +2,7 @@
 // 接一家新的远控：在 Sources/Remotes 下建它的两个目标，在这里加一行，再给契约测试加一个驱动（见 docs/remotes/README.md）
 import Foundation
 import RemoteAskLinkSystem
+import RemoteChromeRemoteDesktopSystem
 import RemoteCrossDeskSystem
 import RemoteRustDeskSystem
 import RemoteUUSystem
@@ -28,6 +29,7 @@ enum Remotes {
         Entry(adapter: CrossDeskRemoteAdapter.self, dump: CrossDeskDump.run, check: CrossDeskCheckRun.run(hours:)),
         Entry(adapter: AskLinkRemoteAdapter.self, dump: AskLinkDump.run, check: AskLinkCheckRun.run(hours:)),
         Entry(adapter: RustDeskRemoteAdapter.self, dump: RustDeskDump.run, check: RustDeskCheckRun.run(hours:)),
+        Entry(adapter: ChromeRemoteDesktopRemoteAdapter.self, dump: ChromeRemoteDesktopDump.run, check: ChromeRemoteDesktopCheckRun.run(hours:)),
     ]
 
     static var names: [String] { all.map(\.name) }

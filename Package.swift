@@ -38,6 +38,10 @@ let package = Package(
         .target(name: "RemoteRustDesk", dependencies: ["SnugCore"], path: "Sources/Remotes/RustDesk/Logic"),
         // RustDesk：问本机 IPC、读日志文件；--dump-remote、--check-remote 的实现
         .target(name: "RemoteRustDeskSystem", dependencies: ["RemoteRustDesk", "SnugCore", "SnugSystem"], path: "Sources/Remotes/RustDesk/System"),
+        // Chrome 远程桌面：系统日志里「Client connected / disconnected」两句判在场、兼容自检的判定
+        .target(name: "RemoteChromeRemoteDesktop", dependencies: ["SnugCore"], path: "Sources/Remotes/ChromeRemoteDesktop/Logic"),
+        // Chrome 远程桌面：盯系统日志（log 子进程）、找被控端进程；--dump-remote、--check-remote 的实现
+        .target(name: "RemoteChromeRemoteDesktopSystem", dependencies: ["RemoteChromeRemoteDesktop", "SnugCore", "SnugSystem"], path: "Sources/Remotes/ChromeRemoteDesktop/System"),
         // 程序坞不移入 Snug 屏幕：两个目标，照远控适配器的分法。核心、系统层不认识它，只由 App 接线（AppController）
         // 程序坞在底部拦哪几条底边、在两侧挪哪几块屏（纯逻辑，可以单独测）
         .target(name: "Dock", dependencies: ["SnugCore"], path: "Sources/Dock/Logic"),
@@ -52,6 +56,7 @@ let package = Package(
                 "RemoteCrossDeskSystem",
                 "RemoteAskLinkSystem",
                 "RemoteRustDeskSystem",
+                "RemoteChromeRemoteDesktopSystem",
                 "DockSystem",
                 .product(name: "PermissionFlow", package: "PermissionFlow"),
             ]
@@ -64,7 +69,8 @@ let package = Package(
         .testTarget(name: "RemoteCrossDeskTests", dependencies: ["RemoteCrossDesk", "SnugCore"], path: "Tests/Remotes/CrossDesk", resources: [.copy("Fixtures")]),
         .testTarget(name: "RemoteAskLinkTests", dependencies: ["RemoteAskLink", "SnugCore"], path: "Tests/Remotes/AskLink", resources: [.copy("Fixtures")]),
         .testTarget(name: "RemoteRustDeskTests", dependencies: ["RemoteRustDesk", "SnugCore"], path: "Tests/Remotes/RustDesk", resources: [.copy("Fixtures")]),
+        .testTarget(name: "RemoteChromeRemoteDesktopTests", dependencies: ["RemoteChromeRemoteDesktop", "SnugCore"], path: "Tests/Remotes/ChromeRemoteDesktop", resources: [.copy("Fixtures")]),
         // 契约测试：每家远控一个驱动，跑同一组断言（接入新远控时的验收清单）
-        .testTarget(name: "RemoteContractTests", dependencies: ["SnugCore", "RemoteUU", "RemoteCrossDesk", "RemoteAskLink", "RemoteRustDesk"]),
+        .testTarget(name: "RemoteContractTests", dependencies: ["SnugCore", "RemoteUU", "RemoteCrossDesk", "RemoteAskLink", "RemoteRustDesk", "RemoteChromeRemoteDesktop"]),
     ]
 )

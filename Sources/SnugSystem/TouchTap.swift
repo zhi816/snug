@@ -44,9 +44,7 @@ public final class TouchTap {
             return false
         }
         session = next
-        // 整理一个事件都不接的（原样放行的远控）不算接管
-        let taken = remotes.filter { !$0.normalizer.consumes.isEmpty }.map(\.injector.executableName)
-        Log.info("手势翻译已开启（只接管 \(taken.joined(separator: "、")) 发来、在 Snug 屏里的操作）")
+        Log.info("手势翻译已开启（只接管 \(remotes.map(\.injector.executableName).joined(separator: "、")) 发来、在 Snug 屏里的操作）")
         return true
     }
 

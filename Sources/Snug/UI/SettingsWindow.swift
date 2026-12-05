@@ -80,7 +80,7 @@ struct ScreensPage: View {
                 } label: {
                     SettingLabel("设为主屏", detail: "常驻并作为 Mac 的主屏", tile: MacTokens.IconTile.mainScreen)
                 }
-                Toggle(isOn: Binding(get: { state.config.keepDockOff }, set: intents.setKeepDockOff)) {
+                Toggle(isOn: Binding(get: { state.config.keepDockOff }, set: { intents.setKeepDockOff($0) })) {
                     SettingLabel("程序坞不移入 Snug 屏幕", detail: "留在本机屏幕 · 设为主屏的屏幕除外", tile: MacTokens.IconTile.dock)
                 }
                 .toggleStyle(.switch)
